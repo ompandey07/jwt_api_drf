@@ -86,7 +86,7 @@ Controls access parameters for specific endpoints, generated within the user das
 ### 1. Enable Virtual Environment
 Before starting, ensure you have enabled your dedicated virtual environment:
 ```bash
-source /home/om-pandey/Documents/venv/bin/activate
+source yout vertual env path
 ```
 
 ### 2. Run the Development Server
