@@ -1,0 +1,128 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Login - Auth Rest API{% endblock %}
+
+{% block extra_css %}
+<style>
+body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    background: radial-gradient(circle at 50% 0%, #1e293b 0%, var(--bg-color) 70%);
+}
+.login-container {
+    width: 100%;
+    max-width: 420px;
+    padding: 3rem 2.5rem;
+    text-align: center;
+}
+.logo-icon {
+    font-size: 3.5rem;
+    background: linear-gradient(to bottom right, var(--accent-color), #818cf8);
+    -webkit-background-clip: text;
+    color: transparent;
+    margin-bottom: 0.5rem;
+    display: inline-block;
+}
+.login-container h2 {
+    margin-bottom: 0.5rem;
+    font-size: 1.8rem;
+}
+.login-container p {
+    margin-bottom: 2.5rem;
+    color: var(--text-secondary);
+}
+.form-group {
+    text-align: left;
+}
+.error-msg {
+    color: var(--danger-color);
+    font-size: 0.875rem;
+    margin-top: 1rem;
+    display: none;
+    background: rgba(239, 68, 68, 0.1);
+    padding: 0.5rem;
+    border-radius: 6px;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="glass login-container">
+    <i class="ri-fingerprint-line logo-icon"></i>
+    <h2>Welcome Back</h2>
+    <p>Sign in with your Superuser credentials</p>
+
+    <form id="loginForm">
+        <div class="form-group">
+            <label class="form-label">Email Address</label>
+            <input type="email" id="email" class="form-control" placeholder="admin@admin.com" required>
+        </div>
+        <div class="form-group">
+            <label class="form-label">Password</label>
+            <input type="password" id="password" class="form-control" placeholder="••••••••" required>
+        </div>
+        
+        <button type="submit" class="btn btn-primary" style="width: 100%; padding: 0.8rem; margin-top: 1rem; font-size: 1rem;" id="submitBtn">
+            Sign In <i class="ri-arrow-right-line"></i>
+        </button>
+        
+        <div id="errorMsg" class="error-msg"><i class="ri-error-warning-line"></i> Invalid credentials.</div>
+    </form>
+    
+    <div style="margin-top: 2rem;">
+        <a href="{% url 'index' %}" style="color: var(--text-secondary); text-decoration: none; font-size: 0.875rem; transition: color 0.2s;">
+            <i class="ri-arrow-left-line"></i> Back to Home
+        </a>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        // If already logged in, redirect
+        if (getAuthToken()) {
+            window.location.href = '{% url "dashboard" %}';
+        }
+    });
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = document.getElementById('email').value;
+        const password = document.getElementById('password').value;
+        const btn = document.getElementById('submitBtn');
+        const errorMsg = document.getElementById('errorMsg');
+        
+        btn.innerHTML = '<i class="ri-loader-4-line ri-spin"></i> Authenticating...';
+        btn.disabled = true;
+        errorMsg.style.display = 'none';
+
+        try {
+            const res = await fetch('/api/token/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, password })
+            });
+
+            if (res.ok) {
+                const data = await res.json();
+                setAuthToken(data.access);
+                setRefreshToken(data.refresh);
+                window.location.href = '{% url "dashboard" %}';
+            } else {
+                errorMsg.style.display = 'block';
+                btn.disabled = false;
+                btn.innerHTML = 'Sign In <i class="ri-arrow-right-line"></i>';
+            }
+        } catch (error) {
+            errorMsg.innerText = 'Network error occurred.';
+            errorMsg.style.display = 'block';
+            btn.disabled = false;
+            btn.innerHTML = 'Sign In <i class="ri-arrow-right-line"></i>';
+        }
+    });
+</script>
+{% endblock %}

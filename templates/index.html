@@ -1,0 +1,120 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block extra_css %}
+<style>
+.hero {
+    padding: 6rem 2rem;
+    text-align: center;
+    background: radial-gradient(circle at top, #1e293b 0%, var(--bg-color) 70%);
+}
+.hero h1 { font-size: 3rem; margin-bottom: 1rem; background: linear-gradient(to right, #60a5fa, #a78bfa); -webkit-background-clip: text; color: transparent; }
+.hero p { font-size: 1.2rem; max-width: 600px; margin: 0 auto 2rem; }
+.navbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1.5rem 2rem;
+    background: rgba(11, 15, 25, 0.8);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--glass-border);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+}
+.brand { font-size: 1.5rem; font-weight: 700; color: white; display: flex; align-items: center; gap: 0.5rem; }
+.container { max-width: 1200px; margin: 0 auto; padding: 2rem; }
+.data-section { margin-top: -3rem; position: relative; z-index: 10; padding-bottom: 4rem; }
+.empty-state { text-align: center; padding: 4rem 2rem; color: var(--text-secondary); }
+</style>
+{% endblock %}
+
+{% block content %}
+<nav class="navbar">
+    <div class="brand"><i class="ri-braces-fill text-accent" style="color: var(--accent-color);"></i> AuthAPI DataHub</div>
+    <div>
+        <a href="{% url 'login' %}" class="btn btn-primary" id="loginBtn">
+            <i class="ri-user-line"></i> Login
+        </a>
+        <a href="{% url 'dashboard' %}" class="btn btn-outline d-none" id="dashboardBtn">
+            <i class="ri-dashboard-line"></i> Dashboard
+        </a>
+    </div>
+</nav>
+
+<section class="hero">
+    <h1>Modern Invoice Hub</h1>
+    <p>View real-time public invoice records. Secure, fast, and driven by Django Rest Framework + JWT.</p>
+</section>
+
+<div class="container data-section">
+    <div class="glass" style="padding: 2rem;">
+        <div class="flex justify-between items-center mb-4">
+            <h2>Recent Invoices</h2>
+            <button class="btn btn-outline" onclick="fetchInvoices()"><i class="ri-refresh-line"></i> Refresh</button>
+        </div>
+        
+        <div class="table-container">
+            <table id="invoiceTable">
+                <thead>
+                    <tr>
+                        <th>Invoice No</th>
+                        <th>Customer</th>
+                        <th>Item</th>
+                        <th>Qty</th>
+                        <th>Rate</th>
+                        <th>Total Amount</th>
+                        <th>Date</th>
+                    </tr>
+                </thead>
+                <tbody id="invoiceTbody">
+                    <tr><td colspan="7" class="text-center">Loading data...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        if (getAuthToken()) {
+            document.getElementById('loginBtn').classList.add('d-none');
+            document.getElementById('dashboardBtn').classList.remove('d-none');
+        }
+        fetchInvoices();
+    });
+
+    async function fetchInvoices() {
+        const tbody = document.getElementById('invoiceTbody');
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center" style="padding: 3rem;"><i class="ri-loader-4-line ri-spin ri-2x"></i></td></tr>';
+        
+        try {
+            const res = await fetch('/api/invoices/');
+            if (!res.ok) throw new Error('Network response was not ok');
+            const data = await res.json();
+            
+            if (data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="empty-state"><i class="ri-inbox-line ri-3x" style="display:block; margin-bottom:1rem;"></i>No invoices available. Log in to create one.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = data.map(inv => `
+                <tr>
+                    <td><strong>${inv.invoice_no}</strong></td>
+                    <td>${inv.customer_name}</td>
+                    <td>${inv.item_name}</td>
+                    <td>${inv.item_qty}</td>
+                    <td>$${inv.item_rate}</td>
+                    <td style="color: var(--success-color); font-weight: 600;">$${inv.total_amount}</td>
+                    <td>${new Date(inv.created_at).toLocaleDateString()}</td>
+                </tr>
+            `).join('');
+        } catch (error) {
+            console.error(error);
+            tbody.innerHTML = '<tr><td colspan="7" class="text-center" style="color: var(--danger-color); padding: 2rem;">Error loading data. Make sure the API is running.</td></tr>';
+        }
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,473 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Dashboard - Auth Rest API{% endblock %}
+
+{% block extra_css %}
+<style>
+body { background-color: var(--bg-color); }
+.dashboard-layout {
+    display: flex;
+    min-height: 100vh;
+}
+.sidebar {
+    width: 260px;
+    background-color: var(--surface-color);
+    border-right: 1px solid var(--border-color);
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+}
+.sidebar-header {
+    font-size: 1.5rem;
+    font-weight: bold;
+    color: var(--text-primary);
+    margin-bottom: 2rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.nav-menu {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    flex: 1;
+}
+.nav-link {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    color: var(--text-secondary);
+    text-decoration: none;
+    border-radius: 8px;
+    transition: all 0.2s;
+    cursor: pointer;
+}
+.nav-link:hover, .nav-link.active {
+    background-color: var(--surface-hover);
+    color: var(--accent-color);
+}
+.main-content {
+    flex: 1;
+    padding: 2rem;
+    overflow-y: auto;
+}
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2rem;
+}
+.content-section {
+    display: none;
+}
+.content-section.active {
+    display: block;
+}
+.checkbox-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    color: var(--text-primary);
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dashboard-layout">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <i class="ri-braces-fill text-accent" style="color: var(--accent-color);"></i> AuthAPI
+        </div>
+        <ul class="nav-menu">
+            <li>
+                <a class="nav-link active" onclick="switchTab('invoicesTab')" id="nav-invoicesTab">
+                    <i class="ri-file-list-line"></i> Invoices
+                </a>
+            </li>
+            <li>
+                <a class="nav-link" onclick="switchTab('tokensTab')" id="nav-tokensTab">
+                    <i class="ri-key-2-line"></i> API Tokens
+                </a>
+            </li>
+        </ul>
+        <div style="margin-top: auto;">
+            <a href="{% url 'index' %}" class="nav-link"><i class="ri-home-line"></i> Go to Home</a>
+            <a onclick="logout()" class="nav-link" style="color: var(--danger-color);"><i class="ri-logout-box-line"></i> Logout</a>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <!-- Invoices Section -->
+        <section id="invoicesTab" class="content-section active">
+            <div class="header">
+                <div>
+                    <h2>Invoice Data</h2>
+                    <p>Add and manage invoices via dashboard UI.</p>
+                </div>
+                <button class="btn btn-primary" onclick="openInvoiceModal()"><i class="ri-add-line"></i> Add Data</button>
+            </div>
+            <div class="glass table-container">
+                <table id="dashInvoiceTable">
+                    <thead>
+                        <tr>
+                            <th>Invoice No</th>
+                            <th>Customer</th>
+                            <th>Item</th>
+                            <th>Qty</th>
+                            <th>Rate</th>
+                            <th>Total Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dashInvoiceTbody">
+                        <tr><td colspan="6" class="text-center">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Tokens Section -->
+        <section id="tokensTab" class="content-section">
+            <div class="header">
+                <div>
+                    <h2>API Tokens</h2>
+                    <p>Manage tokens for integrating with your apps. Use these in the <br><code>Authorization: ApiToken &lt;token&gt;</code> header to POST to <code>/api/invoices/</code></p>
+                </div>
+                <button class="btn btn-primary" onclick="openTokenModal()"><i class="ri-add-line"></i> Generate Token</button>
+            </div>
+            <div class="glass table-container">
+                <table id="tokenTable">
+                    <thead>
+                        <tr>
+                            <th>Token Key</th>
+                            <th>Created At</th>
+                            <th>Expires At</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tokenTbody">
+                        <tr><td colspan="5" class="text-center">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+
+<!-- Invoice Modal -->
+<div class="modal-overlay" id="invoiceModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>Add New Invoice</h3>
+            <button class="btn btn-outline" style="padding: 0.25rem 0.5rem;" onclick="closeInvoiceModal()"><i class="ri-close-line"></i></button>
+        </div>
+        <form id="invoiceForm">
+            <div class="modal-body">
+                <div id="invoiceFeedback" class="mb-2"></div>
+                <!-- Need token to post invoice via Dashboard API or handle dynamically via CustomAuth token -->
+                <div class="form-group mb-4" style="background: rgba(255,255,255,0.05); padding: 1rem; border-radius: 8px;">
+                    <label class="form-label" style="color: var(--accent-color);"><i class="ri-information-line"></i> Using Built-in API Integration</label>
+                    <p style="font-size: 0.8rem; color: var(--text-secondary);">Select the custom API token you generated to authenticate this POST request.</p>
+                    <select id="invoiceApiToken" class="form-control mt-2" required>
+                        <option value="">Select API Token to use...</option>
+                    </select>
+                </div>
+
+                <div class="flex gap-2">
+                    <div class="form-group" style="flex:1">
+                        <label class="form-label">Invoice No</label>
+                        <input type="text" id="invNo" class="form-control" required>
+                    </div>
+                    <div class="form-group" style="flex:2">
+                        <label class="form-label">Customer Name</label>
+                        <input type="text" id="invCustomer" class="form-control" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Item Name</label>
+                    <input type="text" id="invItem" class="form-control" required>
+                </div>
+                <div class="flex gap-2">
+                    <div class="form-group" style="flex:1">
+                        <label class="form-label">Quantity</label>
+                        <input type="number" step="0.01" id="invQty" class="form-control" oninput="calcTotal()" required>
+                    </div>
+                    <div class="form-group" style="flex:1">
+                        <label class="form-label">Rate</label>
+                        <input type="number" step="0.01" id="invRate" class="form-control" oninput="calcTotal()" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Total Amount (Readonly)</label>
+                    <input type="text" id="invTotal" class="form-control" readonly style="background: var(--surface-hover); font-weight: bold;">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="closeInvoiceModal()">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="invSubmitBtn">Save Invoice</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Token Modal -->
+<div class="modal-overlay" id="tokenModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>Generate API Token</h3>
+            <button class="btn btn-outline" style="padding: 0.25rem 0.5rem;" onclick="closeTokenModal()"><i class="ri-close-line"></i></button>
+        </div>
+        <form id="tokenForm">
+            <div class="modal-body">
+                <div id="tokenFeedback" class="mb-2"></div>
+                <div class="checkbox-wrap">
+                    <input type="checkbox" id="tokenNoExpiry" onchange="toggleExpiryInput()">
+                    <label for="tokenNoExpiry">No Expiry</label>
+                </div>
+                <div class="form-group" id="expiryGroup">
+                    <label class="form-label">Expiry Date & Time</label>
+                    <input type="datetime-local" id="tokenExpiry" class="form-control">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="closeTokenModal()">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="tokenSubmitBtn">Generate Token</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        if (!getAuthToken()) {
+            window.location.href = '{% url "login" %}';
+            return;
+        }
+        loadInvoices();
+        loadTokens();
+    });
+
+    function switchTab(tabId) {
+        document.querySelectorAll('.content-section').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.nav-link').forEach(el => el.classList.remove('active'));
+        
+        document.getElementById(tabId).classList.add('active');
+        document.getElementById('nav-' + tabId).classList.add('active');
+        
+        if (tabId === 'tokensTab') loadTokens();
+        if (tabId === 'invoicesTab') loadInvoices();
+    }
+
+    // --- Loading Data ---
+    async function loadInvoices() {
+        const tbody = document.getElementById('dashInvoiceTbody');
+        try {
+            const res = await fetchWithAuth('/api/invoices/');
+            const data = await res.json();
+            if (data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center">No invoices yet.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = data.map(inv => `
+                <tr>
+                    <td>${inv.invoice_no}</td>
+                    <td>${inv.customer_name}</td>
+                    <td>${inv.item_name}</td>
+                    <td>${inv.item_qty}</td>
+                    <td>$${inv.item_rate}</td>
+                    <td style="color: var(--success-color);">$${inv.total_amount}</td>
+                </tr>
+            `).join('');
+        } catch(e) { console.error(e); tbody.innerHTML = '<tr><td colspan="6" class="text-center" style="color: var(--danger-color)">Error loading invoices.</td></tr>'; }
+    }
+
+    let globalTokensList = [];
+
+    async function loadTokens() {
+        const tbody = document.getElementById('tokenTbody');
+        try {
+            const res = await fetchWithAuth('/api/manage-tokens/');
+            const tokens = await res.json();
+            globalTokensList = tokens.filter(t => t.is_active);
+
+            if (tokens.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center">No API tokens found.</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = tokens.map(token => {
+                const isExp = token.expires_at ? new Date(token.expires_at) < new Date() : false;
+                const statusHtml = !token.is_active ? '<span style="color:var(--danger-color)">Revoked</span>' : 
+                                   isExp ? '<span style="color:var(--danger-color)">Expired</span>' : 
+                                   '<span style="color:var(--success-color)">Active</span>';
+
+                return `
+                <tr>
+                    <td><code>${token.key}</code></td>
+                    <td>${new Date(token.created_at).toLocaleString()}</td>
+                    <td>${token.expires_at ? new Date(token.expires_at).toLocaleString() : 'Never'}</td>
+                    <td>${statusHtml}</td>
+                    <td>
+                        <button class="btn btn-outline" style="padding: 0.25rem 0.5rem; color: var(--danger-color); border-color: var(--danger-color);" onclick="revokeToken(${token.id})" ${!token.is_active ? 'disabled' : ''}>
+                            Revoke
+                        </button>
+                    </td>
+                </tr>
+            `}).join('');
+        } catch(e) { console.error(e); tbody.innerHTML = '<tr><td colspan="5">Error loading tokens.</td></tr>'; }
+    }
+
+    // --- Modals ---
+    function openInvoiceModal() {
+        document.getElementById('invoiceForm').reset();
+        document.getElementById('invTotal').value = '';
+        document.getElementById('invoiceFeedback').innerHTML = '';
+        
+        // Populate Token Select
+        const select = document.getElementById('invoiceApiToken');
+        select.innerHTML = '<option value="">Select API Token to use...</option>';
+        if (globalTokensList.length === 0) {
+            select.innerHTML = '<option value="" disabled>No active tokens found. Generate one first.</option>';
+        } else {
+            globalTokensList.forEach(t => {
+                select.innerHTML += `<option value="${t.key}">${t.key.substring(0,8)}... (Active)</option>`;
+            });
+        }
+
+        document.getElementById('invoiceModal').classList.add('active');
+    }
+    function closeInvoiceModal() { document.getElementById('invoiceModal').classList.remove('active'); }
+
+    function openTokenModal() {
+        document.getElementById('tokenForm').reset();
+        document.getElementById('tokenFeedback').innerHTML = '';
+        document.getElementById('expiryGroup').style.display = 'block';
+        
+        // set default tomorrow
+        let tmrw = new Date();
+        tmrw.setDate(tmrw.getDate() + 1);
+        tmrw.setMinutes(tmrw.getMinutes() - tmrw.getTimezoneOffset());
+        document.getElementById('tokenExpiry').value = tmrw.toISOString().slice(0,16);
+
+        document.getElementById('tokenModal').classList.add('active');
+    }
+    function closeTokenModal() { document.getElementById('tokenModal').classList.remove('active'); }
+
+    function toggleExpiryInput() {
+        const noExp = document.getElementById('tokenNoExpiry').checked;
+        const expiryGroup = document.getElementById('expiryGroup');
+        const expiryInput = document.getElementById('tokenExpiry');
+        if (noExp) {
+            expiryGroup.style.display = 'none';
+            expiryInput.removeAttribute('required');
+        } else {
+            expiryGroup.style.display = 'block';
+            expiryInput.setAttribute('required', 'required');
+        }
+    }
+
+    // --- Invoice Logic ---
+    function calcTotal() {
+        const qty = parseFloat(document.getElementById('invQty').value) || 0;
+        const rate = parseFloat(document.getElementById('invRate').value) || 0;
+        document.getElementById('invTotal').value = (qty * rate).toFixed(2);
+    }
+
+    document.getElementById('invoiceForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const payload = {
+            invoice_no: document.getElementById('invNo').value,
+            customer_name: document.getElementById('invCustomer').value,
+            item_name: document.getElementById('invItem').value,
+            item_qty: document.getElementById('invQty').value,
+            item_rate: document.getElementById('invRate').value,
+        };
+        const apiToken = document.getElementById('invoiceApiToken').value;
+        const feedback = document.getElementById('invoiceFeedback');
+        const btn = document.getElementById('invSubmitBtn');
+        btn.disabled = true;
+
+        if (!apiToken) {
+            feedback.innerHTML = `<span style="color: var(--danger-color)">Please select a valid API token.</span>`;
+            btn.disabled = false;
+            return;
+        }
+
+        try {
+            const res = await fetch('/api/invoices/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `ApiToken ${apiToken}`
+                },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (res.ok) {
+                closeInvoiceModal();
+                loadInvoices();
+            } else {
+                feedback.innerHTML = `<span style="color: var(--danger-color)">${JSON.stringify(data)}</span>`;
+            }
+        } catch(e) {
+            feedback.innerHTML = `<span style="color: var(--danger-color)">Error connecting to API.</span>`;
+        }
+        btn.disabled = false;
+    });
+
+    // --- Token Logic ---
+    document.getElementById('tokenForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const noExp = document.getElementById('tokenNoExpiry').checked;
+        const expInput = document.getElementById('tokenExpiry').value;
+        const btn = document.getElementById('tokenSubmitBtn');
+        const feedback = document.getElementById('tokenFeedback');
+        btn.disabled = true;
+
+        let payload = {};
+        if (!noExp) {
+            let dt = new Date(expInput);
+            payload.expires_at = dt.toISOString();
+        }
+
+        try {
+            const res = await fetchWithAuth('/api/manage-tokens/', {
+                method: 'POST',
+                body: JSON.stringify(payload)
+            });
+            if (res.ok) {
+                closeTokenModal();
+                loadTokens();
+            } else {
+                const data = await res.json();
+                feedback.innerHTML = `<span style="color: var(--danger-color)">${JSON.stringify(data)}</span>`;
+            }
+        } catch(e) {
+            feedback.innerHTML = `<span style="color: var(--danger-color)">Error generating token.</span>`;
+        }
+        btn.disabled = false;
+    });
+
+    async function revokeToken(id) {
+        if (!confirm('Are you sure you want to revoke this token?')) return;
+        try {
+            const res = await fetchWithAuth(`/api/manage-tokens/${id}/`, {
+                method: 'PATCH',
+                body: JSON.stringify({ is_active: false })
+            });
+            if (res.ok) loadTokens();
+            else alert('Failed to revoke token');
+        } catch (e) {
+            alert('Error connecting');
+        }
+    }
+</script>
+{% endblock %}
